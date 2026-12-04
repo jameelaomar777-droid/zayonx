@@ -1,14 +1,20 @@
-name: zayon
-description: ZAYON-like Game Space - تحسين الألعاب
+name: zayonx
+description: ZAYON Tools - FPS & Sensitivity
 publish_to: 'none'
 version: 1.0.7+7
+
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.0.0 <4.0.0'
+
 dependencies:
   flutter:
     sdk: flutter
-  shared_preferences: ^2.2.2
-  device_apps: ^2.2.0
-  screen_brightness: ^1.0.1
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
 flutter:
   uses-material-design: true
