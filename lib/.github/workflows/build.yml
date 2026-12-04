@@ -1,0 +1,55 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - name: Generate Android platform
+        run: |
+          flutter create --platforms=android .
+          rm -rf test
+      - name: Apply Android config + Native Overlay
+        run: |
+          python3 - << 'PY'
+          import pathlib, shutil
+          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          t = p.read_text()
+          if "SYSTEM_ALERT_WINDOW" not in t:
+              if "xmlns:tools" not in t:
+                  t = t.replace("<manifest", '<manifest xmlns:tools="http://schemas.android.com/tools"', 1)
+              t = t.replace("</manifest>", '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />\n</manifest>')
+              if "<queries>" not in t:
+                  t = t.replace("<application", '<queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>\n    <application', 1)
+              t = t.replace("</application>", '        <service android:name=".OverlayService" android:foregroundServiceType="specialUse" android:exported="false" />\n    </application>')
+          p.write_text(t)
+          src = pathlib.Path("android_native/OverlayService.kt")
+          if src.exists():
+              mains = list(pathlib.Path("android/app/src/main").glob("java/*/*/*"))
+              if not mains:
+                  mains = list(pathlib.Path("android/app/src/main").glob("kotlin/*/*/*"))
+              if mains:
+                  dest = mains[0] / "OverlayService.kt"
+                  pkg = str(dest.parent).split("main/")[1].replace("/",".")
+                  code = src.read_text().replace("__PACKAGE__", pkg)
+                  dest.write_text(code)
+                  print(f"Overlay copied to {dest} pkg={pkg}")
+          print("Manifest OK")
+          PY
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZAYON-1.0.7-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
